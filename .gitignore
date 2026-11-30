@@ -1,2 +1,8 @@
 node_modules/
 .env
+video/frames/
+video/build/
+video/raw/
+video/*.aiff
+video/*.mp4
+node_modules_pw
