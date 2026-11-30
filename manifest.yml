@@ -29,7 +29,8 @@ modules:
           title: Deviation work item key
           type: string
           required: false
-          description: "Jira work item key such as QA-12. Leave empty to use the work item being viewed."
+          description: "Jira work item key such as QA-12. Leave empty to use the work item
+            being viewed."
         targetDays:
           title: Closure target in days
           type: integer
@@ -47,7 +48,8 @@ modules:
           title: Deviation work item key
           type: string
           required: false
-          description: "Jira work item key such as QA-12. Leave empty to use the work item being viewed."
+          description: "Jira work item key such as QA-12. Leave empty to use the work item
+            being viewed."
     - key: deviation-trends
       name: Deviation trends
       function: fn-trends
@@ -78,7 +80,8 @@ modules:
           title: Deviation work item key
           type: string
           required: false
-          description: "Jira work item key such as QA-12. Leave empty to use the work item being viewed."
+          description: "Jira work item key such as QA-12. Leave empty to use the work item
+            being viewed."
     - key: draft-investigation-summary
       name: Draft investigation summary
       function: fn-draft
@@ -91,7 +94,8 @@ modules:
           title: Deviation work item key
           type: string
           required: false
-          description: "Jira work item key such as QA-12. Leave empty to use the work item being viewed."
+          description: "Jira work item key such as QA-12. Leave empty to use the work item
+            being viewed."
     - key: post-investigation-summary
       name: Post investigation summary
       function: fn-post
@@ -104,17 +108,20 @@ modules:
           title: Deviation work item key
           type: string
           required: false
-          description: "Jira work item key such as QA-12. Leave empty to use the work item being viewed."
+          description: "Jira work item key such as QA-12. Leave empty to use the work item
+            being viewed."
         draftId:
           title: Draft id
           type: string
           required: true
-          description: "The draftId returned by Draft investigation summary for the text the user confirmed."
+          description: "The draftId returned by Draft investigation summary for the text
+            the user confirmed."
 
   rovo:agent:
     - key: gxp-deviation-investigator
       name: GxP Deviation Investigator
-      description: Helps QA and manufacturing teams investigate GMP deviations, spot recurrences and close gaps before QA review.
+      description: Helps QA and manufacturing teams investigate GMP deviations, spot
+        recurrences and close gaps before QA review.
       icon: resource:assets;icon.svg
       prompt: resource:prompts;agent.md
       conversationStarters:
@@ -171,7 +178,7 @@ permissions:
     - search:confluence
 
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/857e9b62-d0ca-4b29-b7f3-a8857d9376d3
   runtime:
     name: nodejs24.x
     memoryMB: 256
