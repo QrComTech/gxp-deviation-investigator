@@ -5,7 +5,7 @@ const iso = (now, daysAgo) => new Date(now.getTime() - daysAgo * 86_400_000).toI
 
 const S = [
   {
-    key: 'punch-1', daysAgo: 160, done: true,
+    key: 'punch-1', daysAgo: 84, done: true,
     summary: 'Tablet press TAB-02: punch sticking during compression of QRX-101',
     head: { Classification: 'Minor', Product: 'QRX-101', Batch: 'QRX-B2601', Equipment: 'TAB-02', Area: 'Compression room 3' },
     event: 'During compression of batch QRX-B2601 on tablet press TAB-02 the operator observed picking and sticking on upper punches at station 7, contrary to SOP-PRD-114 which requires a stop at the first visual defect.',
@@ -17,7 +17,7 @@ const S = [
     disposition: 'QA released the batch after review of in-process results.',
   },
   {
-    key: 'punch-2', daysAgo: 75, done: true,
+    key: 'punch-2', daysAgo: 41, done: true,
     summary: 'Sticking on upper punches of TAB-02, QRX-101 compression',
     head: { Classification: 'Minor', Product: 'QRX-101', Batch: 'QRX-B2614', Equipment: 'TAB-02', Area: 'Compression room 3' },
     event: 'Sticking and picking of granules on the upper punch faces of tablet press TAB-02 during compression of QRX-B2614. Tablet appearance defects found at the 30 minute in-process check.',

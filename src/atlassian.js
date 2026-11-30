@@ -1,7 +1,11 @@
 // Thin wrappers over the Jira and Confluence REST APIs. Reads run as the calling user, so the app
 // never shows a user anything they could not already see in Jira or Confluence.
 
-import api, { route } from '@forge/api';
+import * as forgeApi from '@forge/api';
+
+// Same CommonJS interop as in index.js: the default export may arrive wrapped in a namespace object.
+const api = forgeApi.default?.asUser ? forgeApi.default : (forgeApi.default?.default ?? forgeApi);
+const { route } = forgeApi;
 import { adfToText, textToAdf } from './core/adf.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]{0,9}-\d{1,9}$/;

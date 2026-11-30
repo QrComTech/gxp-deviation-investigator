@@ -43,13 +43,14 @@ function Findings({ findings }) {
   return (
     <Stack space="space.100">
       {findings.map((f) => (
-        <Inline key={f.id} space="space.100" alignBlock="start">
-          <Lozenge appearance={SEVERITY[f.severity].appearance}>{SEVERITY[f.severity].label}</Lozenge>
-          <Stack space="space.025">
-            <Text><Strong>{f.title}.</Strong> {f.detail}</Text>
-            <Text size="small" color="color.text.subtlest">{f.ref}</Text>
-          </Stack>
-        </Inline>
+        <Stack key={f.id} space="space.050">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Lozenge appearance={SEVERITY[f.severity].appearance} isBold>{SEVERITY[f.severity].label}</Lozenge>
+            <Text><Strong>{f.title}</Strong></Text>
+          </Inline>
+          <Text>{f.detail}</Text>
+          <Text size="small" color="color.text.subtlest">{f.ref}</Text>
+        </Stack>
       ))}
     </Stack>
   );
@@ -172,7 +173,7 @@ function ProjectPage({ projectKey }) {
 
   return (
     <Stack space="space.300">
-      <Heading size="large">GxP deviations in {projectKey}</Heading>
+      <Text color="color.text.subtle">Deviation records labelled "deviation" in project {projectKey}, with recurrence and completeness checks.</Text>
       {d.total === 0 ? (
         <EmptyState
           header="No deviations yet"

@@ -1,4 +1,7 @@
-import Resolver from '@forge/resolver';
+import * as resolverModule from '@forge/resolver';
+
+// "type": "module" makes the bundler expose the CommonJS package as a namespace; take its default export.
+const Resolver = resolverModule.default?.default ?? resolverModule.default ?? resolverModule;
 import {
   analyseIssue, projectTrends, relatedProcedures, postSummary, loadSamples, errorMessage,
 } from './service.js';
