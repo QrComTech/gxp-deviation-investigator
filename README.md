@@ -37,6 +37,12 @@ shared equipment and product. No data leaves Atlassian, no LLM is called by the 
 read runs as the signed-in user, so people only see what Jira and Confluence already let them see. The
 app never decides batch disposition, classification or CAPA approval: those stay with QA.
 
+## Screenshots
+
+| Project page: trends | Issue panel | Rovo agent |
+|---|---|---|
+| ![](docs/screenshots/01-project-page-trends.png) | ![](docs/screenshots/03-issue-panel.png) | ![](docs/screenshots/04-rovo-agent-answer.png) |
+
 ## Record convention
 
 Any Jira project works. Label a work item `deviation` and use headed sections in the description:
@@ -73,7 +79,7 @@ Linking a work item whose type or summary starts with "CAPA" also counts as a CA
 
 ```bash
 npm install
-npm test            # 22 tests: rules, similarity, trends, and the service layer against a fake Jira API
+npm test            # 32 tests: rules, similarity, trends, and the service layer against a fake Jira API
 forge lint && forge deploy && forge install
 ```
 
@@ -91,3 +97,5 @@ Requires Node.js 24.22.1 or later (Forge CLI requirement).
 | `prompts/agent.md` | Rovo agent instructions |
 
 All sample data is fictional. This app supports, and does not replace, a validated quality system.
+
+[Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md) · Support: contact@qrcomtech.com
