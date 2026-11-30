@@ -28,6 +28,14 @@ function stem(t) {
  * @typedef {{ key: string, summary: string, text: string, created?: string, url?: string, status?: string }} DeviationRecord
  */
 
+// "Tablet press TAB-02, FBD-01" -> ["TAB-02", "FBD-01"]; free text without IDs is kept whole.
+export function equipmentIds(value) {
+  const v = String(value ?? '').toUpperCase();
+  const ids = v.match(/\b[A-Z]{2,6}-?\d{1,4}[A-Z]?\b/g);
+  if (ids) return [...new Set(ids)];
+  return v.split(/[,;]+/).map((e) => e.trim()).filter(Boolean);
+}
+
 export function profile(record) {
   const { fields, sections } = parseDeviation(record.text);
   const body = [record.summary, sections.event, sections.rootCause, sections.impact].filter(Boolean).join(' ');
@@ -36,7 +44,7 @@ export function profile(record) {
     summary: record.summary,
     url: record.url,
     status: record.status,
-    equipment: (fields.equipment || '').toUpperCase().split(/[,;\s]+/).filter(Boolean),
+    equipment: equipmentIds(fields.equipment),
     product: (fields.product || '').toUpperCase(),
     occurred: parseDate(fields.occurred) ?? (record.created ? new Date(record.created) : null),
     rootCause: sections.rootCause ?? '',
@@ -96,6 +104,8 @@ export function findSimilar(target, corpus, opts = {}) {
     const daysApart = t.occurred && p.occurred
       ? Math.round(Math.abs(t.occurred - p.occurred) / 86_400_000)
       : null;
+    // "Has this happened before?": only earlier events with a known date count as recurrences.
+    const earlier = Boolean(t.occurred && p.occurred && p.occurred < t.occurred);
     matches.push({
       key: p.key,
       summary: p.summary,
@@ -104,7 +114,8 @@ export function findSimilar(target, corpus, opts = {}) {
       score: Math.round(score * 100) / 100,
       sharedEquipment,
       daysApart,
-      inWindow: daysApart == null || daysApart <= windowDays,
+      earlier,
+      inWindow: earlier && daysApart <= windowDays,
       rootCause: p.rootCause.split('\n')[0].slice(0, 200),
       sharedTerms: topShared(vecs[0], vecs[i]),
     });
@@ -156,6 +167,22 @@ export function trends(records, opts = {}) {
     }
   }
   equipment.sort((a, b) => b.total - a.total);
-  const months = [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, count]) => ({ month, count }));
+  const months = fillMonths(byMonth);
   return { total: records.length, equipment, months, signals };
+}
+
+// Every month from the first to the last occurrence, including months with no deviations.
+function fillMonths(byMonth) {
+  const keys = [...byMonth.keys()].sort();
+  if (!keys.length) return [];
+  const out = [];
+  let [y, m] = keys[0].split('-').map(Number);
+  const [ly, lm] = keys.at(-1).split('-').map(Number);
+  while (y < ly || (y === ly && m <= lm)) {
+    const key = `${y}-${String(m).padStart(2, '0')}`;
+    out.push({ month: key, count: byMonth.get(key) ?? 0 });
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return out;
 }

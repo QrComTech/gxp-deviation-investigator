@@ -19,8 +19,8 @@ function seed() {
         summary: s.summary,
         description: textToAdf(s.text),
         created: new Date().toISOString(),
-        resolutiondate: s.done ? new Date().toISOString() : null,
-        status: { name: s.done ? 'Done' : 'In Progress' },
+        resolutiondate: null, // workflow without resolutions: "done" comes from the status category
+        status: { name: s.done ? 'Done' : 'In Progress', statusCategory: { key: s.done ? 'done' : 'indeterminate' } },
         project: { key: 'QA' },
         labels: ['deviation'],
         issuelinks: s.id === 'bal-1'
@@ -93,7 +93,7 @@ test('analyseIssue reads the issue, pages through the project and flags the recu
   assert.equal(a.corpusSize, 8);
   assert.equal(calls.filter((c) => c.p === '/rest/api/3/search/jql').length, 3, 'paginated');
   const jql = JSON.parse(calls.find((c) => c.p === '/rest/api/3/search/jql').body).jql;
-  assert.equal(jql, 'project = "QA" AND labels = "deviation" ORDER BY created DESC');
+  assert.equal(jql, 'project = "QA" AND labels = "deviation" AND created >= -400d ORDER BY created DESC');
   assert.equal(a.similar.recurring, true);
   assert.deepEqual(a.similar.matches.slice(0, 2).map((m) => m.key).sort(), ['QA-1', 'QA-2']);
   assert.equal(a.similar.matches[0].url.startsWith('https://example.atlassian.net/browse/QA-'), true);
@@ -131,10 +131,11 @@ test('projectTrends returns clusters and open investigations sorted by completen
   assert.ok(t.open.every((o) => o.key));
 });
 
-test('postSummary writes one ADF comment containing the gaps', async () => {
+test('postSummary posts exactly the confirmed draft, naming other work items by key only', async () => {
   seed();
+  const { draft } = await service.analyseIssue({ issueKey: 'QA-3' });
   calls.length = 0;
-  const r = await service.postSummary({ issueKey: 'QA-3' });
+  const r = await service.postSummary({ issueKey: 'QA-3', draftId: draft.draftId });
   assert.equal(r.posted, true);
   const post = calls.find((c) => c.p === '/rest/api/3/issue/QA-3/comment');
   const body = JSON.parse(post.body).body;
@@ -142,6 +143,31 @@ test('postSummary writes one ADF comment containing the gaps', async () => {
   const flat = JSON.stringify(body);
   assert.match(flat, /Other batches not evaluated/);
   assert.match(flat, /QA-1/);
+  assert.doesNotMatch(flat, /punches not polished/, 'no root-cause text from other work items');
+  assert.doesNotMatch(flat, /Tablet press TAB-02: punch sticking/, 'no summaries of other work items');
+});
+
+test('postSummary refuses a stale or missing draft', async () => {
+  seed();
+  calls.length = 0;
+  await assert.rejects(service.postSummary({ issueKey: 'QA-3' }), /record changed/);
+  await assert.rejects(service.postSummary({ issueKey: 'QA-3', draftId: 'deadbeefdeadbeef' }), /record changed/);
+  assert.equal(calls.filter((c) => c.p.endsWith('/comment')).length, 0);
+});
+
+test('done status category counts as resolved without a resolution field', async () => {
+  seed();
+  const t = await service.projectTrends({ projectKey: 'QA' });
+  assert.equal(t.open.length, sampleDeviations().filter((s) => !s.done).length);
+});
+
+test('project page and issue panel give the same score', async () => {
+  seed();
+  const t = await service.projectTrends({ projectKey: 'QA' });
+  for (const o of t.open) {
+    const a = await service.analyseIssue({ issueKey: o.key });
+    assert.equal(o.score, a.check.score, o.key);
+  }
 });
 
 test('loadSamples creates every sample and closes the finished ones', async () => {

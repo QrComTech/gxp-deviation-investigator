@@ -7,7 +7,7 @@ import { adfToText, textToAdf } from './core/adf.js';
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]{0,9}-\d{1,9}$/;
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]{0,9}$/;
 export const DEVIATION_LABEL = 'deviation';
-const FIELDS = 'summary,description,created,resolutiondate,status,project,issuelinks,labels';
+const FIELDS = 'summary,description,created,resolutiondate,status,project,issuelinks,labels';  // status includes statusCategory
 const MAX_CORPUS = 500;
 
 export function assertIssueKey(key) {
@@ -41,7 +41,8 @@ function toRecord(issue, siteUrl) {
     summary: f.summary ?? '',
     text: adfToText(f.description),
     created: f.created,
-    resolved: Boolean(f.resolutiondate),
+    // Workflows without a resolution still put finished work in the "done" status category.
+    resolved: f.status?.statusCategory?.key === 'done' || Boolean(f.resolutiondate),
     status: f.status?.name,
     projectKey: f.project?.key,
     url: siteUrl ? `${siteUrl}/browse/${issue.key}` : undefined,
@@ -58,7 +59,8 @@ export async function getIssue(key, siteUrl) {
 }
 
 export async function searchDeviations(projectKey, siteUrl) {
-  const jql = `project = "${assertProjectKey(projectKey)}" AND labels = "${DEVIATION_LABEL}" ORDER BY created DESC`;
+  // 400 days covers the 12-month recurrence window plus margin and keeps busy projects under the cap.
+  const jql = `project = "${assertProjectKey(projectKey)}" AND labels = "${DEVIATION_LABEL}" AND created >= -400d ORDER BY created DESC`;
   const out = [];
   let nextPageToken;
   do {
@@ -87,16 +89,21 @@ async function issueTypeFor(projectKey) {
   return preferred.id;
 }
 
+// Best effort: a workflow whose Done transition needs extra screen fields leaves the sample open.
 async function moveToDone(key) {
-  const { transitions = [] } = await jira(route`/rest/api/3/issue/${key}/transitions`);
-  const done = transitions.find((t) => t.to?.statusCategory?.key === 'done');
-  if (done) {
+  try {
+    const { transitions = [] } = await jira(route`/rest/api/3/issue/${key}/transitions`);
+    const done = transitions.find((t) => t.to?.statusCategory?.key === 'done');
+    if (!done) return false;
     await jira(route`/rest/api/3/issue/${key}/transitions`, {
       method: 'POST',
       body: JSON.stringify({ transition: { id: done.id } }),
     });
+    return true;
+  } catch (err) {
+    console.warn(`Could not close sample ${key}: ${err.message}`);
+    return false;
   }
-  return Boolean(done);
 }
 
 export async function createSampleIssues(projectKey, samples) {
@@ -130,12 +137,17 @@ export async function searchProcedures(terms, sopNumbers) {
   ];
   if (!clauses.length) return { available: true, results: [] };
   const cql = `type = page AND (${clauses.join(' OR ')})`;
-  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/search?cql=${cql}&limit=10`, {
-    headers: { Accept: 'application/json' },
-  });
-  if (res.status === 404 || res.status === 403) {
-    return { available: false, results: [], note: 'Confluence is not connected to this app, or you cannot search it.' };
+  const unavailable = { available: false, results: [], note: 'Confluence is not connected to this app, or you cannot search it.' };
+  let res;
+  try {
+    res = await api.asUser().requestConfluence(route`/wiki/rest/api/search?cql=${cql}&limit=10`, {
+      headers: { Accept: 'application/json' },
+    });
+  } catch (err) {
+    console.warn(`Confluence search failed: ${err.message}`);
+    return unavailable;
   }
+  if (res.status === 404 || res.status === 403 || res.status === 401) return unavailable;
   if (!res.ok) throw new Error(`Confluence API ${res.status}`);
   const body = await res.json();
   const base = body._links?.base ?? '';

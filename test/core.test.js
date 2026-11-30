@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adfToText, textToAdf } from '../src/core/adf.js';
 import { parseDeviation, checkInvestigation } from '../src/core/deviation.js';
-import { findSimilar, trends, tokenize } from '../src/core/similarity.js';
+import { findSimilar, trends, tokenize, equipmentIds } from '../src/core/similarity.js';
 import { sampleDeviations, DEVIATION_TEMPLATE } from '../src/core/samples.js';
 
 const NOW = new Date('2026-12-01T00:00:00Z');
@@ -119,4 +119,56 @@ test('the blank template parses into every section', () => {
   assert.equal(p.fields.occurred, 'YYYY-MM-DD');
   const r = checkInvestigation({ text: DEVIATION_TEMPLATE, now: NOW });
   assert.ok(r.findings.length >= 6);
+});
+
+test('"due to operator error" with no system factor is still challenged', () => {
+  const base = byId['punch-2'].text;
+  for (const rc of [
+    'Root cause established as due to operator error during the shift change.',
+    'The operator did not follow SOP-PRD-114 at the start of the campaign run.',
+    'Operator mistake at set-up; action: retrained the operator on the press set-up.',
+  ]) {
+    const text = base.replace('Human error: cleaning step skipped by operator.', rc);
+    const r = checkInvestigation({ text, resolved: true, now: NOW });
+    assert.ok(r.findings.some((f) => f.id === 'human-error'), rc);
+    assert.match(r.findings.find((f) => f.id === 'human-error').ref, /process, procedural or system based errors/);
+  }
+});
+
+test('"none identified as yet" is not a justified scope statement', () => {
+  const text = byId['clean-1'].text.replace(/## Affected batches\n.*\n/, '## Affected batches\nNone identified as yet.\n');
+  const r = checkInvestigation({ text, resolved: true, now: NOW });
+  assert.ok(r.findings.some((f) => f.id === 'other-batches'));
+});
+
+test('listing only the deviating batch, SOPs, CAPAs or work item keys does not satisfy the scope check', () => {
+  const text = byId['clean-1'].text.replace(/## Affected batches\n.*\n/, '## Affected batches\nQRX-B2617 only. See SOP-1234, CAPA-1001 and QA-123.\n');
+  const r = checkInvestigation({ text, resolved: true, now: NOW, projectKey: 'QA' });
+  assert.ok(r.findings.some((f) => f.id === 'other-batches'));
+});
+
+test('aging is cited as site practice, not as a regulation', () => {
+  const r = checkInvestigation({ text: byId['punch-3'].text.replace(/Occurred: .*/, 'Occurred: 2026-10-01'), now: NOW });
+  assert.doesNotMatch(r.findings.find((f) => f.id === 'overdue').ref, /CFR/);
+});
+
+test('equipment IDs are extracted, not split into words', () => {
+  assert.deepEqual(equipmentIds('Tablet press TAB-02, FBD-01'), ['TAB-02', 'FBD-01']);
+  assert.deepEqual(equipmentIds('Warehouse rack'), ['WAREHOUSE RACK']);
+  const t = trends(samples.map(asRecord), { now: NOW, clusterDays: 365 });
+  assert.ok(!t.equipment.some((e) => e.equipment === 'PRESS'));
+});
+
+test('only earlier events count as recurrences', () => {
+  const first = findSimilar(asRecord(byId['punch-1']), samples.map(asRecord));
+  assert.equal(first.recurrenceCount, 0, 'the first event has no earlier occurrences');
+  assert.ok(first.matches.some((m) => m.key === 'punch-3' && !m.earlier), 'later events are still listed');
+});
+
+test('months without deviations appear with zero', () => {
+  const recs = [
+    { key: 'A', summary: 'a', text: 'Occurred: 2026-01-10' },
+    { key: 'B', summary: 'b', text: 'Occurred: 2026-04-02' },
+  ];
+  assert.deepEqual(trends(recs, { now: NOW }).months.map((m) => m.count), [1, 0, 0, 1]);
 });

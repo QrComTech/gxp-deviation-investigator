@@ -26,7 +26,7 @@ function useCall(name, deps) {
 }
 
 function Score({ score, status }) {
-  const appearance = score >= 90 ? 'success' : score >= 60 ? 'default' : 'danger';
+  const appearance = score >= 90 ? 'success' : 'default';
   return (
     <Stack space="space.050">
       <Inline space="space.100" alignBlock="center">
@@ -67,14 +67,14 @@ function Similar({ similar }) {
       <List type="unordered">
         {similar.matches.map((m) => (
           <ListItem key={m.key}>
-            <Text>
-              {m.url ? <Link href={m.url}>{m.key}</Link> : m.key} {m.summary}{' '}
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Text>{m.url ? <Link href={m.url}>{m.key}</Link> : m.key} {m.summary}</Text>
               <Tooltip content={`Shared terms: ${m.sharedTerms.join(', ') || 'none'}`}>
                 <Lozenge appearance="new">{Math.round(m.score * 100)}% match</Lozenge>
               </Tooltip>
               {m.sharedEquipment.length > 0 && <Lozenge>{m.sharedEquipment.join(', ')}</Lozenge>}
-            </Text>
-            <Text size="small" color="color.text.subtle">Root cause given: {m.rootCause || 'none recorded'}{m.daysApart != null ? ` · ${m.daysApart} days apart` : ''}</Text>
+            </Inline>
+            <Text size="small" color="color.text.subtle">Root cause given: {m.rootCause || 'none recorded'}{m.daysApart != null ? ` · ${m.daysApart} days ${m.earlier ? 'earlier' : 'later'}` : ''}</Text>
           </ListItem>
         ))}
       </List>
@@ -109,22 +109,26 @@ function IssuePanel({ issueKey }) {
 
   if (state.loading && !state.data) return <Spinner label="Checking the investigation" />;
   if (state.error) return <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>;
-  const { check, similar, isDeviationRecord } = state.data;
+  const { check, similar, isDeviationRecord, draft } = state.data;
+
+  if (!isDeviationRecord) {
+    return (
+      <SectionMessage appearance="information" title="Not a deviation record yet">
+        <Text>Add the label "deviation" and headed sections (Event, Immediate actions, Impact assessment, Affected batches, Root cause, CAPA, Batch disposition) to the description. The project page "GxP deviations" has a copyable template and sample data.</Text>
+      </SectionMessage>
+    );
+  }
 
   const post = async () => {
     setPosting(true);
-    const res = await invoke('postSummary');
+    const res = await invoke('postSummary', { draftId: draft.draftId });
     setPosting(false);
     setPosted(res.ok ? 'Summary posted as a comment.' : res.error);
+    if (!res.ok) reload();
   };
 
   return (
     <Stack space="space.200">
-      {!isDeviationRecord && (
-        <SectionMessage appearance="information" title="No deviation sections found">
-          <Text>Use headed sections such as Event, Impact assessment, Affected batches, Root cause, CAPA and Batch disposition. The project page has a copyable template.</Text>
-        </SectionMessage>
-      )}
       <Score score={check.score} status={check.status} />
       <Box>
         <Heading size="xsmall">Gaps before QA review</Heading>
@@ -143,7 +147,7 @@ function IssuePanel({ issueKey }) {
         <Button onClick={() => reload()}>Re-check</Button>
       </Inline>
       {posted && <Text>{posted}</Text>}
-      <Text size="small" color="color.text.subtlest">Checks are rule-based and cite the regulation each one comes from. QA decides batch disposition.</Text>
+      <Text size="small" color="color.text.subtlest">Checks are rule-based and cite the regulation or guideline behind each one. QA decides batch disposition.</Text>
     </Stack>
   );
 }
@@ -197,7 +201,11 @@ function ProjectPage({ projectKey }) {
             <List type="unordered">
               {d.open.map((o) => (
                 <ListItem key={o.key}>
-                  <Text>{o.url ? <Link href={o.url}>{o.key}</Link> : o.key} {o.summary} <Lozenge appearance={o.score >= 90 ? 'success' : o.score >= 60 ? 'inprogress' : 'removed'}>{o.score}/100</Lozenge>{o.ageDays != null ? ` open ${o.ageDays} days` : ''}</Text>
+                  <Inline space="space.100" alignBlock="center" shouldWrap>
+                    <Text>{o.url ? <Link href={o.url}>{o.key}</Link> : o.key} {o.summary}</Text>
+                    <Lozenge appearance={o.score >= 90 ? 'success' : o.score >= 60 ? 'inprogress' : 'removed'}>{o.score}/100</Lozenge>
+                    {o.ageDays != null && <Text size="small">open {o.ageDays} days</Text>}
+                  </Inline>
                 </ListItem>
               ))}
             </List>

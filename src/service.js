@@ -6,6 +6,7 @@ import {
 import { checkInvestigation, parseDeviation } from './core/deviation.js';
 import { findSimilar, trends, tokenize } from './core/similarity.js';
 import { sampleDeviations } from './core/samples.js';
+import { createHash } from 'node:crypto';
 
 const SOP_NUMBER = /\bSOP-[A-Z0-9-]{2,20}\b/g;
 const DEFAULT_TARGET_DAYS = 30;
@@ -26,21 +27,32 @@ export async function analyseIssue({ issueKey, siteUrl, targetDays }) {
     linkedCapaKeys: target.linkedCapaKeys,
     recurrenceCount: similar.recurrenceCount,
     targetDays: clampInt(targetDays, 1, 365, DEFAULT_TARGET_DAYS),
+    projectKey: target.projectKey,
   });
-  return {
+  const analysis = {
     issue: { key: target.key, summary: target.summary, status: target.status, url: target.url },
     isDeviationRecord: Object.keys(parseDeviation(target.text).sections).length > 0,
     check,
     similar,
     corpusSize: corpus.length,
   };
+  analysis.draft = summaryText(analysis);
+  return analysis;
 }
 
 export async function projectTrends({ projectKey, siteUrl, windowDays }) {
   const records = await searchDeviations(projectKey, siteUrl);
   const t = trends(records, { clusterDays: clampInt(windowDays, 7, 730, 90) });
+  // Same inputs as the issue panel, so a work item scores the same in both views.
   const open = records.filter((r) => !r.resolved).map((r) => {
-    const c = checkInvestigation({ text: r.text, created: r.created, linkedCapaKeys: r.linkedCapaKeys });
+    const c = checkInvestigation({
+      text: r.text,
+      created: r.created,
+      resolved: r.resolved,
+      linkedCapaKeys: r.linkedCapaKeys,
+      recurrenceCount: findSimilar(r, records).recurrenceCount,
+      projectKey: r.projectKey,
+    });
     return { key: r.key, summary: r.summary, url: r.url, score: c.score, status: c.status, ageDays: c.ageDays };
   }).sort((a, b) => a.score - b.score);
   return { ...t, open };
@@ -57,6 +69,8 @@ export async function relatedProcedures({ issueKey, siteUrl }) {
   return { sopNumbers, terms, ...(await searchProcedures(terms, sopNumbers)) };
 }
 
+// The comment is visible to everyone who can see this work item, so it names other work items only by
+// key: Jira then shows their details only to people allowed to see them.
 export function summaryText(analysis) {
   const { issue, check, similar } = analysis;
   const lines = [
@@ -70,17 +84,22 @@ export function summaryText(analysis) {
   if (similar.matches.length) {
     lines.push('', `## Similar deviations (${similar.recurrenceCount} in the last 12 months)`);
     for (const m of similar.matches) {
-      const when = m.daysApart == null ? '' : `, ${m.daysApart} days apart`;
-      lines.push(`- ${m.key}: ${m.summary} (similarity ${m.score}${when}). Root cause given: ${m.rootCause || 'none recorded'}`);
+      const when = m.daysApart == null ? '' : `, ${m.daysApart} days ${m.earlier ? 'earlier' : 'later'}`;
+      lines.push(`- ${m.key} (similarity ${Math.round(m.score * 100)}%${when})`);
     }
   }
   lines.push('', 'Generated from the records in Jira. QA decides batch disposition and approves the investigation.');
-  return { key: issue.key, text: lines.join('\n') };
+  const text = lines.join('\n');
+  return { key: issue.key, text, draftId: createHash('sha256').update(`${issue.key}\n${text}`).digest('hex').slice(0, 16) };
 }
 
-export async function postSummary({ issueKey, siteUrl }) {
+// Posts only the exact draft the user saw: the draft is rebuilt and must hash to the confirmed draftId.
+export async function postSummary({ issueKey, siteUrl, draftId }) {
   const analysis = await analyseIssue({ issueKey, siteUrl });
-  const { key, text } = summaryText(analysis);
+  const { key, text, draftId: current } = analysis.draft;
+  if (!draftId || draftId !== current) {
+    throw new UserError('The record changed since the draft was shown. Review the new draft before posting.');
+  }
   await addComment(key, text);
   return { posted: true, key, score: analysis.check.score };
 }

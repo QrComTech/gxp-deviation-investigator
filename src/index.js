@@ -1,6 +1,6 @@
 import Resolver from '@forge/resolver';
 import {
-  analyseIssue, projectTrends, relatedProcedures, postSummary, loadSamples, summaryText, errorMessage,
+  analyseIssue, projectTrends, relatedProcedures, postSummary, loadSamples, errorMessage,
 } from './service.js';
 import { DEVIATION_TEMPLATE } from './core/samples.js';
 
@@ -25,8 +25,8 @@ resolver.define('projectTrends', safe(({ payload, context }) =>
 resolver.define('relatedProcedures', safe(({ context }) =>
   relatedProcedures({ issueKey: context.extension?.issue?.key, siteUrl: context.siteUrl })));
 
-resolver.define('postSummary', safe(({ context }) =>
-  postSummary({ issueKey: context.extension?.issue?.key, siteUrl: context.siteUrl })));
+resolver.define('postSummary', safe(({ payload, context }) =>
+  postSummary({ issueKey: context.extension?.issue?.key, siteUrl: context.siteUrl, draftId: payload?.draftId })));
 
 resolver.define('loadSamples', safe(({ context }) =>
   loadSamples({ projectKey: context.extension?.project?.key })));
@@ -85,8 +85,8 @@ export const proceduresAction = action((payload) =>
 
 export const draftSummaryAction = action(async (payload) => {
   const a = await analyseIssue({ issueKey: issueFrom(payload), siteUrl: siteFrom(payload) });
-  return summaryText(a);
+  return a.draft;
 });
 
 export const postSummaryAction = action((payload) =>
-  postSummary({ issueKey: issueFrom(payload), siteUrl: siteFrom(payload) }));
+  postSummary({ issueKey: issueFrom(payload), siteUrl: siteFrom(payload), draftId: payload?.draftId }));

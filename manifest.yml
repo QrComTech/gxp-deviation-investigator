@@ -22,9 +22,8 @@ modules:
       function: fn-check
       actionVerb: GET
       description: |
-        Read-only. Checks a GMP deviation work item against investigation requirements (event recorded, impact
-        assessed, other batches evaluated, root cause with method, CAPA, batch disposition, aging) and returns a
-        completeness score and gaps, each with the regulation it comes from.
+        Read-only. Checks a GMP deviation work item (impact, other batches, root cause, CAPA, disposition, aging)
+        and returns a completeness score and gaps with the regulation or guideline behind each.
       inputs:
         issueKey:
           title: Deviation work item key
@@ -85,8 +84,8 @@ modules:
       function: fn-draft
       actionVerb: GET
       description: |
-        Read-only. Drafts an investigation-check summary for a deviation (score, gaps with references, similar
-        deviations and their root causes) without posting it.
+        Read-only. Drafts the investigation-check comment for a deviation without posting it. Returns the text and
+        a draftId that "Post investigation summary" needs.
       inputs:
         issueKey:
           title: Deviation work item key
@@ -98,14 +97,19 @@ modules:
       function: fn-post
       actionVerb: CREATE
       description: |
-        Posts the investigation-check summary as a comment on the deviation work item. Only use after the user
-        has seen the draft and confirmed.
+        Posts the drafted investigation-check comment on the deviation work item. Only use after the user has
+        seen the draft and confirmed. Fails if the record changed since the draft.
       inputs:
         issueKey:
           title: Deviation work item key
           type: string
           required: false
           description: "Jira work item key such as QA-12. Leave empty to use the work item being viewed."
+        draftId:
+          title: Draft id
+          type: string
+          required: true
+          description: "The draftId returned by Draft investigation summary for the text the user confirmed."
 
   rovo:agent:
     - key: gxp-deviation-investigator
@@ -172,14 +176,6 @@ app:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
-  rovo:
-    tag: gxpdev
-    description: Check GMP deviation investigations, find recurring deviations and trends
-    keywords:
-      - gmp-deviation
-      - capa
-      - recurrence
-      - trends
   compatibility:
     jira:
       required: true
