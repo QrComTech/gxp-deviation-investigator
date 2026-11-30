@@ -1,0 +1,24 @@
+{
+  "name": "gxp-deviation-investigator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forge app for Jira: investigation completeness, recurrence detection and trends for GMP deviations, with a Rovo agent and MCP tools.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --experimental-test-module-mocks test/*.test.js",
+    "lint": "forge lint",
+    "deploy": "forge deploy",
+    "install:site": "forge install --upgrade"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/bridge": "^7.4.0",
+    "@forge/react": "^12.6.0",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.2.0"
+  }
+}
